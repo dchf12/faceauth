@@ -57,7 +57,7 @@ func (e *Enroller) Enroll(ctx context.Context, userID string, frames [][]byte) e
 			return fmt.Errorf("%w: frame=%d", ErrNoFaceDetected, i)
 		}
 
-		best := BestFaceBox(boxes)
+		best := bestFaceBox(boxes)
 
 		emb, err := e.recognizer.Extract(ctx, frame, best)
 		if err != nil {

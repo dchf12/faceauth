@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"sync"
 
 	"github.com/dchf12/faceauth"
 
@@ -17,7 +18,10 @@ const (
 
 var _ faceauth.FaceRecognizer = (*arcFaceRecognizer)(nil)
 
+// arcFaceRecognizer は入力テンソルを共有するため、
+// muで推論を排他制御しスレッドセーフを保証する。
 type arcFaceRecognizer struct {
+	mu      sync.Mutex
 	session *ort.AdvancedSession
 	input   *ort.Tensor[float32]
 	output  *ort.Tensor[float32]
@@ -63,6 +67,10 @@ func (r *arcFaceRecognizer) Extract(ctx context.Context, imageJPEG []byte, box f
 	}
 
 	cropped := cropFace(img, box)
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
 	preprocessArcFace(cropped, r.input.GetData())
 
 	if err := r.session.Run(); err != nil {
@@ -74,6 +82,14 @@ func (r *arcFaceRecognizer) Extract(ctx context.Context, imageJPEG []byte, box f
 
 	l2Normalize(embedding)
 	return embedding, nil
+}
+
+// Close はONNX Runtimeのネイティブリソースを解放する。
+func (r *arcFaceRecognizer) Close() error {
+	r.session.Destroy()
+	r.input.Destroy()
+	r.output.Destroy()
+	return nil
 }
 
 func cropFace(img image.Image, box faceauth.FaceBox) image.Image {

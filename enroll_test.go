@@ -10,12 +10,13 @@ func TestEnroller_Enroll(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
-		detector   *mockDetector
-		recognizer *mockRecognizer
-		encryptor  *mockEncryptor
-		repo       *mockRepo
-		frames     [][]byte
-		wantErr    error
+		detector    *mockDetector
+		recognizer  *mockRecognizer
+		encryptor   *mockEncryptor
+		repo        *mockRepo
+		frames      [][]byte
+		wantSuccess bool
+		wantErr     error
 	}{
 		"success with single frame": {
 			detector: &mockDetector{
@@ -32,7 +33,8 @@ func TestEnroller_Enroll(t *testing.T) {
 			repo: &mockRepo{
 				saveFunc: func(_ context.Context, _ FaceTemplate) error { return nil },
 			},
-			frames: [][]byte{[]byte("frame1")},
+			frames:      [][]byte{[]byte("frame1")},
+			wantSuccess: true,
 		},
 		"success with multiple frames": {
 			detector: &mockDetector{
@@ -49,7 +51,8 @@ func TestEnroller_Enroll(t *testing.T) {
 			repo: &mockRepo{
 				saveFunc: func(_ context.Context, _ FaceTemplate) error { return nil },
 			},
-			frames: [][]byte{[]byte("f1"), []byte("f2"), []byte("f3")},
+			frames:      [][]byte{[]byte("f1"), []byte("f2"), []byte("f3")},
+			wantSuccess: true,
 		},
 		"insufficient frames": {
 			detector:   &mockDetector{},
@@ -81,7 +84,6 @@ func TestEnroller_Enroll(t *testing.T) {
 			encryptor:  passthroughEncryptor(),
 			repo:       &mockRepo{},
 			frames:     [][]byte{[]byte("frame1")},
-			wantErr:    nil, // generic error, not sentinel
 		},
 		"recognizer error": {
 			detector: &mockDetector{
@@ -149,7 +151,7 @@ func TestEnroller_Enroll(t *testing.T) {
 				}
 				return
 			}
-			if name == "success with single frame" || name == "success with multiple frames" {
+			if test.wantSuccess {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
 				}

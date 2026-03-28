@@ -3,6 +3,7 @@ package faceauth
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 )
 
@@ -253,11 +254,14 @@ func TestVerifier_ThresholdBoundary(t *testing.T) {
 			}
 			v := &Verifier{cfg: cfg.withDefaults()}
 			// evaluateSimilarity に直接渡す（registeredEmb = unit vector, probeEmb は similarity を再現）
+			// probeはL2正規化されるため、正規化後のcosine similarityが目標値になるよう構成する。
+			// registered = [1, 0, ...], probe = [s, sqrt(1-s²), 0, ...] → L2正規化後もnorm=1 → cos = s
 			registered := make(FaceEmbedding, EmbeddingDim)
 			registered[0] = 1.0
 
 			probe := make(FaceEmbedding, EmbeddingDim)
 			probe[0] = test.similarity
+			probe[1] = float32(math.Sqrt(1.0 - float64(test.similarity)*float64(test.similarity)))
 
 			frames := []LivenessFrame{{Embedding: probe}}
 			result := v.evaluateSimilarity(registered, frames)

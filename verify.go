@@ -97,7 +97,7 @@ func (v *Verifier) extractLivenessFrames(ctx context.Context, frames [][]byte) (
 			continue
 		}
 
-		best := BestFaceBox(boxes)
+		best := bestFaceBox(boxes)
 
 		emb, err := v.recognizer.Extract(ctx, frame, best)
 		if err != nil {
@@ -113,12 +113,18 @@ func (v *Verifier) extractLivenessFrames(ctx context.Context, frames [][]byte) (
 	return livenessFrames, nil
 }
 
+// evaluateSimilarity は登録embeddingとprobeの類似度を評価する。
+// Enrollと同様に全フレームのembeddingを平均化＋L2正規化してprobeとする。
 func (v *Verifier) evaluateSimilarity(registeredEmb FaceEmbedding, livenessFrames []LivenessFrame) MatchResult {
 	if len(livenessFrames) == 0 {
 		return MatchResult{Status: MatchStatusNoFace}
 	}
 
-	probeEmb := livenessFrames[len(livenessFrames)-1].Embedding
+	embeddings := make([]FaceEmbedding, len(livenessFrames))
+	for i, f := range livenessFrames {
+		embeddings[i] = f.Embedding
+	}
+	probeEmb := L2Normalize(Average(embeddings))
 	similarity := CosineSimilarity(probeEmb, registeredEmb)
 	score := float64(similarity)
 

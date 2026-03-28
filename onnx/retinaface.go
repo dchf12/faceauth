@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"slices"
+	"sync"
 
 	"github.com/dchf12/faceauth"
 
@@ -28,7 +30,10 @@ var (
 
 var _ faceauth.FaceDetector = (*retinaFaceDetector)(nil)
 
+// retinaFaceDetector は入力テンソルを共有するため、
+// muで推論を排他制御しスレッドセーフを保証する。
 type retinaFaceDetector struct {
+	mu      sync.Mutex
 	session *ort.AdvancedSession
 	input   *ort.Tensor[float32]
 	scores  [3]*ort.Tensor[float32]
@@ -141,6 +146,9 @@ func (d *retinaFaceDetector) Detect(ctx context.Context, imageJPEG []byte) ([]fa
 		return nil, fmt.Errorf("decode jpeg: %w", err)
 	}
 
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
 	scale := preprocessSCRFD(img, d.input.GetData())
 
 	if err := d.session.Run(); err != nil {
@@ -148,6 +156,18 @@ func (d *retinaFaceDetector) Detect(ctx context.Context, imageJPEG []byte) ([]fa
 	}
 
 	return d.postprocess(scale), nil
+}
+
+// Close はONNX Runtimeのネイティブリソースを解放する。
+func (d *retinaFaceDetector) Close() error {
+	d.session.Destroy()
+	d.input.Destroy()
+	for i := range d.scores {
+		d.scores[i].Destroy()
+		d.boxes[i].Destroy()
+		d.lms[i].Destroy()
+	}
+	return nil
 }
 
 func preprocessSCRFD(img image.Image, dst []float32) float64 {
@@ -231,13 +251,15 @@ func nms(boxes []faceauth.FaceBox, threshold float32) []faceauth.FaceBox {
 		return nil
 	}
 
-	for i := range boxes {
-		for j := i + 1; j < len(boxes); j++ {
-			if boxes[j].Confidence > boxes[i].Confidence {
-				boxes[i], boxes[j] = boxes[j], boxes[i]
-			}
+	slices.SortFunc(boxes, func(a, b faceauth.FaceBox) int {
+		if a.Confidence > b.Confidence {
+			return -1
 		}
-	}
+		if a.Confidence < b.Confidence {
+			return 1
+		}
+		return 0
+	})
 
 	var keep []faceauth.FaceBox
 	suppressed := make([]bool, len(boxes))
@@ -260,10 +282,10 @@ func nms(boxes []faceauth.FaceBox, threshold float32) []faceauth.FaceBox {
 }
 
 func iou(a, b faceauth.FaceBox) float32 {
-	x1 := max32(a.X, b.X)
-	y1 := max32(a.Y, b.Y)
-	x2 := min32(a.X+a.Width, b.X+b.Width)
-	y2 := min32(a.Y+a.Height, b.Y+b.Height)
+	x1 := max(a.X, b.X)
+	y1 := max(a.Y, b.Y)
+	x2 := min(a.X+a.Width, b.X+b.Width)
+	y2 := min(a.Y+a.Height, b.Y+b.Height)
 
 	if x2 <= x1 || y2 <= y1 {
 		return 0
@@ -273,18 +295,4 @@ func iou(a, b faceauth.FaceBox) float32 {
 	areaA := a.Width * a.Height
 	areaB := b.Width * b.Height
 	return intersection / (areaA + areaB - intersection)
-}
-
-func max32(a, b float32) float32 {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func min32(a, b float32) float32 {
-	if a < b {
-		return a
-	}
-	return b
 }

@@ -30,6 +30,7 @@ func makeFrames(count int, baseEmb float32, jitter float32) []faceauth.LivenessF
 }
 
 func TestLivenessChecker_LivePerson(t *testing.T) {
+	t.Parallel()
 	checker := onnx.NewLivenessChecker()
 	ctx := context.Background()
 
@@ -44,6 +45,7 @@ func TestLivenessChecker_LivePerson(t *testing.T) {
 }
 
 func TestLivenessChecker_StaticPhoto(t *testing.T) {
+	t.Parallel()
 	checker := onnx.NewLivenessChecker()
 	ctx := context.Background()
 
@@ -70,6 +72,7 @@ func TestLivenessChecker_StaticPhoto(t *testing.T) {
 }
 
 func TestLivenessChecker_InsufficientFrames(t *testing.T) {
+	t.Parallel()
 	checker := onnx.NewLivenessChecker()
 	ctx := context.Background()
 
@@ -87,6 +90,7 @@ func TestLivenessChecker_InsufficientFrames(t *testing.T) {
 }
 
 func TestLivenessChecker_EmptyFrames(t *testing.T) {
+	t.Parallel()
 	checker := onnx.NewLivenessChecker()
 	ctx := context.Background()
 

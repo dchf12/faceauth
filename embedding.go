@@ -26,6 +26,7 @@ func CosineSimilarity(a, b FaceEmbedding) float32 {
 	if len(a) != len(b) {
 		return 0
 	}
+	b = b[:len(a)]
 	var dot float32
 	for i := range a {
 		dot += a[i] * b[i]
@@ -41,7 +42,7 @@ func Average(embeddings []FaceEmbedding) FaceEmbedding {
 	dim := len(embeddings[0])
 	avg := make(FaceEmbedding, dim)
 	for _, emb := range embeddings {
-		for j, v := range emb {
+		for j, v := range emb[:len(avg)] {
 			avg[j] += v
 		}
 	}
@@ -74,8 +75,10 @@ func L2Normalize(emb FaceEmbedding) FaceEmbedding {
 // ToBytes はFaceEmbeddingをリトルエンディアンのバイト列に変換する。
 func (f FaceEmbedding) ToBytes() []byte {
 	buf := make([]byte, len(f)*4)
-	for i, v := range f {
-		binary.LittleEndian.PutUint32(buf[i*4:], math.Float32bits(v))
+	b := buf
+	for _, v := range f {
+		binary.LittleEndian.PutUint32(b[:4], math.Float32bits(v))
+		b = b[4:]
 	}
 	return buf
 }
@@ -84,8 +87,10 @@ func (f FaceEmbedding) ToBytes() []byte {
 func EmbeddingFromBytes(data []byte) FaceEmbedding {
 	n := len(data) / 4
 	emb := make(FaceEmbedding, n)
+	d := data
 	for i := range emb {
-		emb[i] = math.Float32frombits(binary.LittleEndian.Uint32(data[i*4:]))
+		emb[i] = math.Float32frombits(binary.LittleEndian.Uint32(d[:4]))
+		d = d[4:]
 	}
 	return emb
 }

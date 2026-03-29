@@ -121,6 +121,7 @@ func (v *Verifier) evaluateSimilarity(registeredEmb FaceEmbedding, livenessFrame
 	}
 
 	embeddings := make([]FaceEmbedding, len(livenessFrames))
+	_ = embeddings[len(livenessFrames)-1]
 	for i, f := range livenessFrames {
 		embeddings[i] = f.Embedding
 	}
